@@ -215,3 +215,6 @@ __marimo__/
 
 # Platform unit test builds (tests/platform/run.sh)
 tests/platform/out/
+
+# The host builds of the tests of the tries (tests/mpt/run.sh)
+tests/mpt/out/

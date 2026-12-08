@@ -19,6 +19,14 @@ RUN apt-get update && apt-get install -y \
   binutils-riscv64-linux-gnu \
   && rm -rf /var/lib/apt/lists/*
 
+# clang 21 for the tries (src/mpt/build.sh), from apt.llvm.org: the compiler of
+# the bflat image, which the tries were measured with. Debian's clang 19 keeps
+# three more registers across every node a trie builds.
+RUN wget -qO /etc/apt/trusted.gpg.d/apt.llvm.org.asc https://apt.llvm.org/llvm-snapshot.gpg.key \
+  && echo "deb http://apt.llvm.org/trixie/ llvm-toolchain-trixie-21 main" > /etc/apt/sources.list.d/llvm.list \
+  && apt-get update && apt-get install -y clang-21 \
+  && rm -rf /var/lib/apt/lists/*
+
 # Add rust-src component for build-std
 RUN rustup component add rust-src
 

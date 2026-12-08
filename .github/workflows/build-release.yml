@@ -49,6 +49,9 @@ jobs:
       - name: Test secp256r1 verification
         run: tests/secp256r1/run.sh
 
+      - name: Test the tries
+        run: tests/mpt/run.sh
+
       - name: Build static library
         run: ./build/build.sh
 

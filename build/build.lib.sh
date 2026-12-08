@@ -144,6 +144,18 @@ function build_syscalls() {
     fi
 }
 
+function build_mpt() {
+    # The state and storage tries (src/mpt), compiled by the builder image's clang
+    # and added to libziskos.a.
+    echo "Building the tries..."
+    docker run --rm \
+        -v "${ROOT_DIR}/src/mpt:/mpt" \
+        -v "${OUTPUT_DIR}:/output" \
+        -e CLANG=clang-21 \
+        ziskos-builder \
+        bash /mpt/build.sh /output || fail "Failed to build the tries"
+}
+
 function build_platform() {
     # The entry point, the memory maps and the platform manifests
     # (platform/), assembled in the builder image, which has the RISC-V

@@ -31,6 +31,7 @@ prepare_repo
 build_docker_image
 build_in_docker
 build_syscalls
+build_mpt
 copy_manifest
 build_platform
 

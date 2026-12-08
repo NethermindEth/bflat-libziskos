@@ -21,7 +21,7 @@ The reason for choosing this target over rv64im is pretty simple. It is much mor
 
 Each release includes:
 
-- `libziskos.a` - static library with ziskos functionality (precompiles) and direct system call wrappers (`zisk_syscalls.S` assembled for rv64ima).
+- `libziskos.a` - static library with ziskos functionality (precompiles), direct system call wrappers (`zisk_syscalls.S` assembled for rv64ima) and the state and storage tries of the guest (see [Tries](#tries)).
 - `libziskos.bflat.manifest` - bflat manifest describing the library, its target triple, and the resolved zisk commit hash. It also instructs bflat to wrap `memcpy`, `memset`, `memmove`, and `memcmp`.
 - `zisk_entry.o`, `zisk.ld`, `zisk_sim.ld`, `zisk.bflat.manifest`, `zisk_sim.bflat.manifest` - the ZisK and ZisK simulator platforms for bflat (see [Platform](#platform)).
 - `Nethermind.ZiskOS.Runtime` NuGet package - .NET runtime package that bundles `libziskos.a`, the platform files and the manifests for consumption from managed projects.
@@ -47,6 +47,37 @@ the debugging memory map of the ZisK simulator. It links no libziskos.
 directory, so the platform and the bindings come together. A guest that does
 not use the accelerators can be built with the platform files alone.
 `tests/platform/run.sh` runs the unit tests of the entry point under qemu-user.
+
+## Tries
+
+`libziskos.a` also has the state and storage tries of the Nethermind guest
+(`src/mpt`): the Merkle Patricia tries of bflat-airbender's `src/mpt.c`, made
+ZisK's. They compare, copy and zero bytes with ZisK's DMA operations, permute
+with the Keccak-f precompile and hash whole nodes with the ROM's keccak. The
+checks of the witness nodes, `mpt_rlp.c`, are bflat-airbender's unchanged.
+
+- `int zkvm_mpt_attach(const uint8_t *list, uint32_t length)` keys the witness
+  state nodes. `list` is the SSZ list of byte lists the input of the guest has:
+  an offset for each node, then the nodes. The tries copy each node to a word of
+  its own, where ZisK reads it at less cost than at the odd addresses of the
+  input, and do not read the list once the call returns. It checks the list as
+  decoding the input would, a `List[ByteList[1024]]`, so the guest need not
+  decode it, and returns 0, leaving the tries as they were, for an empty list,
+  offsets out of order or past its end, or a node of more than 1024 bytes; -1
+  when there is no memory for the copies. A trie checks each node when it first
+  reaches it.
+- `zkvm_mpt_open`, `zkvm_mpt_root`, `zkvm_mpt_get_account_fields`,
+  `zkvm_mpt_set_slot` and the other `zkvm_mpt_` calls work on the tries. They
+  take the arguments and give the results of bflat-airbender's `airbender_mpt_`
+  calls.
+
+`src/mpt/build.sh` compiles them into `zisk_mpt.o` with clang 21, the compiler
+of the bflat image, and adds the object to `libziskos.a`. Only the `zkvm_mpt_`
+calls stay global. `tests/mpt/run.sh` runs them on the host under the address
+and undefined-behaviour sanitizers, with the ZisK operations in portable C:
+`mpt_test.py` checks reads, writes and roots against a trie built from scratch,
+over lists freed as soon as they are attached, and `fuzz.c` checks the node
+checks and decoding against `mpt_rlp.c` and plain loops.
 
 ## Usage
 
@@ -114,12 +145,14 @@ The build process:
 5. **Builds the Rust library** with Rust nightly using a custom RISC-V target specification (`riscv64imad-zisk-zkvm-elf`) and `-Z build-std=std,panic_abort`.
 6. **Assembles system call wrappers** from `src/zisk_syscalls/zisk_syscalls.S` with `riscv64-linux-gnu-as --march=rv64ima --mabi=lp64`.
 7. **Merges syscalls into `libziskos.a`** using `riscv64-linux-gnu-ar` and `riscv64-linux-gnu-ranlib`.
-8. **Emits the bflat manifest** (`libziskos.bflat.manifest`), injecting the resolved zisk commit hash as `metadata.zisk_ref_hash` when `jq` is available.
+8. **Compiles the tries** (`src/mpt/build.sh`) with clang 21 and adds `zisk_mpt.o` to `libziskos.a`.
+9. **Emits the bflat manifest** (`libziskos.bflat.manifest`), injecting the resolved zisk commit hash as `metadata.zisk_ref_hash` when `jq` is available.
 
 The final `libziskos.a` contains:
 
 - ziskos core functionality (precompiles, runtime)
 - Direct system call wrappers for zkVM syscalls
+- The state and storage tries (`zkvm_mpt_` calls)
 
 ## Contributing
 
