@@ -421,7 +421,8 @@ int main(int argc, char **argv)
             uint32_t nb = mpt_nib(key, depth + i), p = pos + i;
             path[p >> 1] = (uint8_t)(p & 1 ? (path[p >> 1] & 0xf0) | nb : (path[p >> 1] & 0x0f) | nb << 4);
         }
-        uint32_t count = rn(66 - depth > 0 ? 66 - depth : 1);
+        /* depth is at most 64, so the bound is at least 2. */
+        uint32_t count = rn(66 - depth);
         if (depth + count > 64)
             count = 64 - depth;
         uint32_t a = mpt_common(path, pos, count, key, depth), b = naive_common(path, pos, count, key, depth);
