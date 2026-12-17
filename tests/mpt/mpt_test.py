@@ -62,10 +62,11 @@ def ssz_list(items):
     return b"".join(offsets) + b"".join(items)
 C = ctypes.CDLL(None)
 C.malloc.restype = ctypes.c_void_p; C.malloc.argtypes = (ctypes.c_size_t,); C.free.argtypes = (ctypes.c_void_p,)
-def attach(items, raw=None):
+def attach(items, raw=None, fresh=True):
     """Keys the nodes, an SSZ list of them at a random offset in memory of their own, scrambled and freed once the call
     returns: the tries copy the nodes, and the address sanitizer catches a read of the list after the call, or past its
-    end."""
+    end. fresh detaches the nodes attached before, which the guest, attaching once, never does."""
+    if fresh: L.mpt_test_detach()
     data = ssz_list(items) if raw is None else raw
     size = rnd.randrange(16) + len(data)
     at = C.malloc(max(size, 1))
@@ -179,6 +180,9 @@ assert attach(items + [bytes(1025)]) == 0
 assert attach([bytes(1024)] + items) == 1
 t = L.zkvm_mpt_open(root)
 check(t, state, [], "after the lists that are not")
+# A second list attaches nothing: the nodes a trie has built keep their index into the first.
+assert attach(items, fresh=False) == 0
+check(t, state, [], "after a second list")
 # Empty nodes, and nodes past the end of what the offsets give, are what the list says: a node is checked once reached.
 assert attach([b"", b"\x80"] + items + [b""]) == 1
 t = L.zkvm_mpt_open(root)
@@ -238,4 +242,10 @@ for number in (1, 127, 128, (1 << 256) - 1, 0):
     assert get(t.value, slot_key) == (enc_str(number.to_bytes((number.bit_length() + 7) // 8, "big")) if number else None)
 assert L.zkvm_mpt_set_raw(t, slot_key, b"\x81\x7f", 2) == 0
 assert L.zkvm_mpt_get_slot(t, slot, value) == -2
+# A node that is no branch, whose slot prefixes a branch's check follows to its last byte: the check reads the slot
+# 33 bytes on, past the node, where the copies leave room.
+node = bytearray(69); node[0:2] = b"\xf8\x43"; node[2] = node[35] = node[68] = 0xa0
+assert attach([bytes(node)]) == 1
+t = ctypes.c_void_p(L.zkvm_mpt_open(keccak(bytes(node))))
+assert L.zkvm_mpt_get_raw(t, bytes(32), ctypes.byref(p), ctypes.byref(n)) == -2
 print("ok: rounds", rounds, "ops", ops, "full branches", full, "other branches of a rate block or more", plain)

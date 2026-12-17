@@ -13,3 +13,9 @@ void mpt_test_keccak(const uint8_t *data, uint32_t len, uint8_t *out)
     mpt_keccak(data, len, words);
     memcpy(out, words, 32);
 }
+
+/* Detaches the witness nodes, so that mpt_test.py can attach others, which the guest, attaching once, never does. */
+void mpt_test_detach(void)
+{
+    ZkSpans = 0;
+}

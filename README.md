@@ -63,8 +63,9 @@ checks of the witness nodes, `mpt_rlp.c`, are bflat-airbender's unchanged.
   input, and do not read the list once the call returns. It checks the list as
   decoding the input would, a `List[ByteList[1024]]`, so the guest need not
   decode it, and returns 0, leaving the tries as they were, for an empty list,
-  offsets out of order or past its end, or a node of more than 1024 bytes; -1
-  when there is no memory for the copies. A trie checks each node when it first
+  offsets out of order or past its end, a node of more than 1024 bytes, or when
+  nodes are attached already: the guest attaches its nodes once; -1 when there
+  is no memory for the copies. A trie checks each node when it first
   reaches it.
 - `zkvm_mpt_open`, `zkvm_mpt_root`, `zkvm_mpt_get_account_fields`,
   `zkvm_mpt_set_slot` and the other `zkvm_mpt_` calls work on the tries. They
