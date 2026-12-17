@@ -365,20 +365,22 @@ static inline __attribute__((always_inline)) void mpt_copy(uint8_t *to, const ui
    the end of the list. The tries keep copies of the nodes, so the list is not read once the call returns.
    1 once the zkvm_mpt_ calls serve the tries over these nodes. 0, with the tries unchanged, when the list is empty or
    would not decode as the List[ByteList[1024]] of the input: offsets out of order or past its end, or a node of more
-   than 1024 bytes; the list is checked as decoding the input checks it, so the guest need not decode it. -1, with the
-   tries unchanged, when there is no memory for the copies, the digests and the table. A node is checked as a trie
-   node when a trie first reaches it. */
+   than 1024 bytes; the list is checked as decoding the input checks it, so the guest need not decode it. 0 too when
+   nodes are attached already: the nodes a trie has built keep their index into them. -1, with the tries unchanged,
+   when there is no memory for the copies, the digests and the table. A node is checked as a trie node when a trie
+   first reaches it. */
 int zkvm_mpt_attach(const uint8_t *list, uint32_t length)
 {
-    if (length < 4)
+    if (length < 4 || ZkSpans)
         return 0;
     uint32_t first = mpt_load32le(list);
     if (first == 0 || first % 4 || first > length)
         return 0;
     uint32_t count = first / 4;
     /* The nodes take the bytes after the offsets, each at most seven more to start on a word, and the last of them
-       eight more, which zk_finish reads past a node that ends on a word. */
-    size_t room = (size_t)(length - first) + 7 * (size_t)count + 8;
+       a full branch more: zk_finish reads up to eight bytes past a node, and mpt_plain_shape up to 531 bytes from the
+       start of one that is no branch. */
+    size_t room = (size_t)(length - first) + 7 * (size_t)count + ZkFullBranch;
     if (room > UINT32_MAX)
         return 0;
     uint64_t mask = mpt_slot_mask(count);
