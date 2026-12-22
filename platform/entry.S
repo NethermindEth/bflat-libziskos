@@ -38,6 +38,12 @@ argv_vec:
 .section .text.zkvm_platform_exit,"ax",@progbits
 .global zkvm_platform_exit
 .type   zkvm_platform_exit, @function
+/* _zisk_exit: the exit dispatch of ziskos' own _start, which ziskos' abort()
+ * (ZisK 1.5) jumps to with the exit code in a0. libziskos is built without
+ * that _start (no_entrypoint), so the label is here, on the same exit. */
+.global _zisk_exit
+.type   _zisk_exit, @function
+_zisk_exit:
 zkvm_platform_exit:
     .cfi_startproc
     li      a7, 93           # ZisK CAUSE_EXIT

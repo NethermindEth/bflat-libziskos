@@ -4,7 +4,7 @@
 # there when there is one. build/build.sh runs it in the builder image.
 #
 # The object is compiled for what the Rust library of libziskos is (build/riscv64ima-zisk-zkvm-elf.json): rv64im
-# with Zba, Zbb and Zbs, the soft-float ABI, the medium code model (the ROM is at 0x90000000, out of reach of
+# with Zba, Zbb and Zbs, the soft-float ABI, the medium code model (the ROM is at 0xa8000000, out of reach of
 # absolute 32-bit addresses) and scalar accesses at any alignment, which ZisK makes in one step. Only the zkvm_mpt_
 # calls stay global: the guest links the library with musl, uGC and its own native code.
 #

@@ -36,7 +36,7 @@
       },
       "EnableRiscV64Atomic=0",
       {
-        "value": "JitZkBumpAddr=bffbfff8",
+        "value": "JitZkBumpAddr=dffffff8",
         "note": "Per-site inline allocation (dotnet-riscv fixup 26): the cell of the bump pointer, at a fixed address. It MUST equal g_zk_bump_ptr in the linker script. The same cell as ZisK: the simulator copies the ZisK memory map."
       }
     ]

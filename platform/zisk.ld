@@ -13,31 +13,32 @@ ENTRY(_start)
 MEMORY {
   /* biosrom (xa) : ORIGIN = 0x00001000, LENGTH = 0x1000 */
   /*
-   * Zisk ROM map (zisk/core/src/mem.rs, v1.4):
-   *   INPUT_ADDR          = 0x10000000   program input, MAX_INPUT_SIZE 2 GiB
-   *   ROM_ADDR            = 0x90000000   program ROM, ROM_SIZE = 128 MiB
-   *   ZISKLIB_ROM_ADDR    = 0x97e00000   1 MiB, ZisK library code
-   *   FLOAT_LIB_ROM_ADDR  = 0x97f00000   1 MiB, float library code
-   *   STACK_GUARD_ADDR    = 0x98000000   unmapped up to RAM_ADDR
+   * Zisk ROM map (zisk/core/src/mem.rs, v1.5):
+   *   INPUT_ADDR          = 0x20000000   program input, 1 GiB reserved of a 2 GiB window
+   *   ROM_ADDR            = 0xa8000000   program ROM, ROM_SIZE = 128 MiB
+   *   ZISKLIB_ROM_ADDR    = 0xafe00000   1 MiB, ZisK library code
+   *   FLOAT_LIB_ROM_ADDR  = 0xaff00000   1 MiB, float library code
+   *   STACK_GUARD_ADDR    = 0xb0000000   unmapped up to RAM_ADDR
    * The program ROM ends where the ZisK library ROM begins.
    */
-  rom   (xa) : ORIGIN = 0x90000000, LENGTH = 0x97e00000 - 0x90000000
+  rom   (xa) : ORIGIN = 0xa8000000, LENGTH = 0xafe00000 - 0xa8000000
   /*
-   * Zisk RAM map (zisk/core/src/mem.rs, v1.4):
-   *   RAM_ADDR            = 0xa0000000   program stack, STACK_SIZE = 4 MiB
-   *   SYS_ADDR            = 0xa0400000   registers, UART, DMA params, CSRs
-   *   OUTPUT_ADDR         = 0xa0410000   public output, OUTPUT_MAX_SIZE 128 KiB
-   *   general-purpose RAM = 0xa0430000
-   *   LIB_RAM             = 0xbffc0000   192 KiB, ZisK 1.4 library calls (CSRs 0x850-0x8bf)
-   *   FLOAT_LIB_RAM_ADDR  = 0xbfff0000
-   *   RAM end             = 0xc0000000
+   * Zisk RAM map (zisk/core/src/mem.rs, v1.5):
+   *   RAM_ADDR            = 0xc0000000   program stack, STACK_SIZE = 4 MiB
+   *   SYS_ADDR            = 0xc0400000   registers, UART, DMA params, CSRs
+   *   OUTPUT_ADDR         = 0xc0410000   public output, OUTPUT_MAX_SIZE 128 KiB
+   *   FLOAT_LIB_RAM_ADDR  = 0xc0430000   64 KiB, float library
+   *   ZISKLIB_RAM_ADDR    = 0xc0440000   192 KiB, ZisK library calls (CSRs 0x850-0x8bf)
+   *   general-purpose RAM = 0xc0470000
+   *   RAM end             = 0xe0000000   the 512 MiB a prover reserves by default
    * The BIOS reads SYS and publishes OUTPUT at exit, so neither the stack nor
-   * anything linked here may overlap them. RAM ends below LIB_RAM, which ZisK
-   * 1.4 reserves as soon as a program makes a library call, so the heap and the
-   * cells at its top never share it.
+   * anything linked here may overlap them. The libraries' RAM sits below the
+   * general-purpose RAM since ZisK 1.5, so the heap runs to the end of the RAM.
+   * A prover built with ram_2gb reserves 2 GiB, up to 0x140000000; a guest linked
+   * for 512 MiB runs on it too.
    */
-  stack (wa)  : ORIGIN = 0xa0000000, LENGTH = 0x400000
-  ram   (wxa) : ORIGIN = 0xa0430000, LENGTH = 0xbffc0000 - 0xa0430000
+  stack (wa)  : ORIGIN = 0xc0000000, LENGTH = 0x400000
+  ram   (wxa) : ORIGIN = 0xc0470000, LENGTH = 0xe0000000 - 0xc0470000
 }
 
 PHDRS {
@@ -146,7 +147,7 @@ SECTIONS
      * __cxa_atexit(fn, arg, &__dso_handle). Nothing defines __dso_handle in
      * this fully custom link (no crtbegin.o), so lld synthesizes it at the
      * image base (VA 0) - out of PCREL_HI20 range (>2GiB) from code at
-     * 0x8xxxxxxx. It is only an opaque DSO token, never dereferenced by
+     * 0xaxxxxxxx. It is only an opaque DSO token, never dereferenced by
      * musl's __cxa_atexit, so any in-range address works; give it 8 bytes
      * of real storage here. */
     PROVIDE_HIDDEN(__dso_handle = .);
@@ -200,7 +201,7 @@ SECTIONS
    * hardcode its address (lui/addi, no relocation) and the C allocator
    * (pal/module.c) + JIT-emitted inline allocation share the same pointer.
    * Heap top is lowered by 24 so neither cell ever overlaps the heap. */
-  PROVIDE(g_zk_bump_ptr     = ORIGIN(ram) + LENGTH(ram) - 8);   /* = 0xbffbfff8 */
+  PROVIDE(g_zk_bump_ptr     = ORIGIN(ram) + LENGTH(ram) - 8);   /* = 0xdffffff8 */
   /* Companion cell 8 bytes BELOW the bump pointer, holding the lowest address
    * the heap may occupy. JIT-emitted inline allocation (dotnet-riscv fixup 26)
    * loads it and fail-fasts instead of bumping past the bottom of the heap, so
@@ -209,16 +210,20 @@ SECTIONS
    * from .init_array, before the runtime entry point, and never rewrites it -
    * that is what lets the JIT hoist the load out of loops and pay for the
    * bounds check once per method rather than once per allocation. */
-  PROVIDE(g_zk_heap_floor   = ORIGIN(ram) + LENGTH(ram) - 16);  /* = 0xbffbfff0 */
+  PROVIDE(g_zk_heap_floor   = ORIGIN(ram) + LENGTH(ram) - 16);  /* = 0xdffffff0 */
   PROVIDE(_kernel_heap_top  = ORIGIN(ram) + LENGTH(ram) - 24);
   PROVIDE(_kernel_heap_size = _kernel_heap_top - _kernel_heap_bottom);
 
   _end = .;
 
-  ASSERT(ORIGIN(stack) >= 0xa0000000 && ORIGIN(stack) + LENGTH(stack) <= 0xa0400000,
+  ASSERT(ORIGIN(stack) >= 0xc0000000 && ORIGIN(stack) + LENGTH(stack) <= 0xc0400000,
          "the stack overlaps the ZisK SYS/OUTPUT area")
-  ASSERT(ADDR(.modules) >= 0xa0430000 && _kernel_heap_bottom >= 0xa0430000,
-         "data or heap overlaps the ZisK SYS/OUTPUT area")
+  ASSERT(ADDR(.modules) >= 0xc0470000 && _kernel_heap_bottom >= 0xc0470000,
+         "data or heap overlaps the ZisK SYS/OUTPUT area or the libraries' RAM")
+  /* The code reaches .data, .bss and the two heap cells PC-relative (medium
+   * code model), +-2 GiB from the ROM (PC_REACH_END in core/src/mem.rs). */
+  ASSERT(_kernel_heap_top < ORIGIN(rom) + 0x80000000,
+         "the heap cells are beyond the PC-relative reach of the code")
   ASSERT(_kernel_heap_bottom < _kernel_heap_top, "no room left for the heap")
 
   /* Discard debug sections */
