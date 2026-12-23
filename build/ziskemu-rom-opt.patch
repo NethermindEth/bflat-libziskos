@@ -1,0 +1,29 @@
+diff --git a/transpilers/riscv/src/elf2rom.rs b/transpilers/riscv/src/elf2rom.rs
+index b8ee7af..1e8536e 100644
+--- a/transpilers/riscv/src/elf2rom.rs
++++ b/transpilers/riscv/src/elf2rom.rs
+@@ -284,7 +284,7 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
+     // ROM post-pass optimizations (simplification, constant indirect jumps, constant and address
+     // folding, jump threading), once the whole program (guest, ZisK library, float library) is in
+     // the ROM. See rom_optimizer.rs.
+-    optimize_rom(&mut rom.insts, RomOptPasses::default());
++    optimize_rom(&mut rom.insts, rom_opt_passes());
+ 
+     // Preprocess the ROM
+     // Split the ROM instructions based on their address to improve performance when
+@@ -294,6 +294,15 @@ pub fn elf2rom(elf: &[u8]) -> Result<ZiskRom, Box<dyn Error>> {
+     Ok(rom)
+ }
+ 
++/// The ROM passes to run: the ZISK_ROM_OPT environment variable, a comma-separated list that
++/// `RomOptPasses::parse` takes (`none` runs no pass), or the default passes when it is unset.
++/// The optimizer takes about 20 s on a ROM of a few million instructions, at every start of
++/// ziskemu. Any other passes give a different ROM than the one a default setup proves, so set it
++/// only to run a guest, for example to check its outputs on many inputs.
++fn rom_opt_passes() -> RomOptPasses {
++    std::env::var("ZISK_ROM_OPT").map(|list| RomOptPasses::parse(&list)).unwrap_or_default()
++}
++
+ /// Merges the assembled ZisK library into the guest ROM: its instructions and data
+ /// live in the reserved region, disjoint from the guest. Shared with the wasm transpiler.
+ pub fn merge_library(

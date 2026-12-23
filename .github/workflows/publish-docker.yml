@@ -97,6 +97,25 @@ jobs:
               core.setOutput('latest', false);
             }
 
+      # This repository's patches to the zisk sources the image is built from.
+      - name: Check out bflat-libziskos
+        uses: actions/checkout@v6
+        with:
+          path: bflat-libziskos
+
+      # ZisK 1.5 optimizes the ROM of every ELF it transpiles, which takes about 20 s per ziskemu
+      # start on a large guest. The patch lets ZISK_ROM_OPT choose the passes, so a run that checks
+      # outputs on many inputs can skip them. Unset, the ROM is the one a default setup proves.
+      # Releases before 1.5 have no ROM optimizer, so they build unpatched.
+      - name: Apply the ROM optimizer switch
+        run: |
+          if grep -q 'optimize_rom(&mut rom.insts, RomOptPasses::default());' transpilers/riscv/src/elf2rom.rs 2> /dev/null; then
+            git apply bflat-libziskos/build/ziskemu-rom-opt.patch
+            echo "Applied ziskemu-rom-opt.patch"
+          else
+            echo "No ROM optimizer call in elf2rom.rs; building unpatched"
+          fi
+
       - name: Install Rust toolchain
         run: |
           rustup toolchain install stable --profile default
