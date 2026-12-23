@@ -1,6 +1,6 @@
 #!/bin/bash
 # Differential test of the patched zisklib secp256r1 verification on the host.
-# Usage: ZISK_REF=v1.4.0-alpha tests/secp256r1/run.sh [test_verify.py args...]
+# Usage: ZISK_REF=v1.5.0-alpha tests/secp256r1/run.sh [test_verify.py args...]
 set -e
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD="$(cd "${HERE}/../../build" && pwd)"

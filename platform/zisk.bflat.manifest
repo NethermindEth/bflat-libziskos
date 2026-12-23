@@ -94,8 +94,8 @@
       },
       "EnableRiscV64Atomic=0",
       {
-        "value": "JitZkBumpAddr=bffbfff8",
-        "note": "Per-site inline allocation (dotnet-riscv fixup 26): the cell of the bump pointer, at a fixed address. It MUST equal g_zk_bump_ptr in the linker script. The top of the ZisK RAM window, which ends at 0xbffc0000 below the library RAM that ZisK 1.4 reserves."
+        "value": "JitZkBumpAddr=dffffff8",
+        "note": "Per-site inline allocation (dotnet-riscv fixup 26): the cell of the bump pointer, at a fixed address. It MUST equal g_zk_bump_ptr in the linker script. The top of the 512 MiB of RAM a ZisK 1.5 prover reserves by default, which ends at 0xe0000000."
       }
     ]
   },
