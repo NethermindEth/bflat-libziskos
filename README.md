@@ -155,6 +155,21 @@ The final `libziskos.a` contains:
 - Direct system call wrappers for zkVM syscalls
 - The state and storage tries (`zkvm_mpt_` calls)
 
+## ZisK Docker image
+
+`build-release.yml` with `build_docker` (or `publish-docker.yml` alone) builds zisk at `zisk_ref`
+and publishes `nethermindeth/zisk:<version>` with `ziskemu` and `cargo-zisk`. It applies
+`build/ziskemu-rom-opt.patch` to zisk releases that optimize the ROM (1.5 and later). The patch adds
+one environment variable:
+
+- `ZISK_ROM_OPT` chooses the ROM optimizer passes, as a comma-separated list of `si`, `jt`, `ij`,
+  `cf`, `af` and `lj` (see zisk's `transpilers/riscv/src/rom_optimizer.rs`). `none` runs no pass.
+  Unset, the passes are zisk's defaults, which give the ROM a default setup proves.
+
+The optimizer takes about 20 s at every `ziskemu` start on a guest of a few million instructions.
+`ZISK_ROM_OPT=none` skips it, for runs that check a guest's outputs on many inputs. It changes the
+ROM, so step counts and costs measured with it are not the ones a proof pays.
+
 ## Contributing
 
 Contributions are welcome! Please feel free to submit issues or pull requests.
